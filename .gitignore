@@ -1,0 +1,8 @@
+build/
+dist/
+cache_jogo/
+__pycache__/
+*.zft
+*.zdr
+*.zmt
+*.ttpf
