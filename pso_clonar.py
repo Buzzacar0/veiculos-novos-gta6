@@ -58,11 +58,11 @@ class Pso:
         self.regions.append([kind, 0, 0])
         return len(self.regions)
 
-    def alloc(self, ri, data, al=16):
+    def alloc(self, ri, data, al=1):
         """bytes novos no fim da regiao ri (a regiao inteira muda de lugar ao gravar); devolve a ref"""
         t, at, n = self.regions[ri - 1]
         ex = self.extra.setdefault(ri, bytearray())
-        base = (n + 15) & ~15
+        base = n   # objetos colados: a regiao e lida como uma fila de objetos do seu tipo
         while (base + len(ex)) % al:
             ex.append(0)
         off = base + len(ex)
@@ -73,7 +73,7 @@ class Pso:
         t, at, ln = self.regions[ri - 1]
         if off + n <= ln:
             return bytes(self.d[at + off:at + off + n])
-        ex = self.extra[ri]; base = (ln + 15) & ~15
+        ex = self.extra[ri]; base = ln
         return bytes(ex[off - base:off - base + n])
 
     def save(self):
@@ -83,7 +83,7 @@ class Pso:
         for ri, ex in sorted(self.extra.items()):
             t, at, n = self.regions[ri - 1]
             blob = bytearray(self.d[at:at + n]) if n else bytearray()
-            blob += b'\0' * (((n + 15) & ~15) - n) + ex
+            blob += ex
             while len(out) % 16:
                 out.append(0)
             self.regions[ri - 1] = [t, len(out), len(blob)]
@@ -137,7 +137,8 @@ class Clonador:
         if el[2] == 5:
             return self.s.structs[el[5]][0]
         return {1: 1, 16: 1, 17: 1, 96: 1, 18: 2, 19: 2, 32: 2, 97: 2, 20: 4, 21: 4, 33: 4, 74: 4, 75: 4, 98: 4,
-                22: 8, 23: 8, 48: 8, 7: 8, 50: 12, 49: 16, 51: 16, 52: 16, 53: 48, 54: 64}.get(el[2])
+                22: 8, 23: 8, 48: 8, 7: 8, 50: 12, 49: 16, 51: 16, 52: 16, 53: 48, 54: 64,
+                77: 4, 79: 8, 82: 16, 92: 16}.get(el[2])   # 77 e 79: medidos nos arquivos do jogo
 
     def element(self, el, mems, at, b):
         return self.member(el, mems, at, b)
@@ -151,13 +152,13 @@ class Clonador:
         if (ri, at) in self.feitos:
             return self.feitos[(ri, at)]
         if kind not in self.s.structs:
-            return r
+            raise ValueError(f'referencia {r:#x} para uma regiao sem struct ({kind:#x}): nao sei copiar')
         dri = self.t.region_of_kind(kind)
         nr_ = self.t.alloc(dri, bytes(self.s.structs[kind][0]))
         self.feitos[(ri, at)] = (r & 0xFF00000000000000) | (nr_ & 0xFFFFFFFFFFFFF)
         data = self.struct_(kind, at)
         off = nr_ >> 20
-        ex = self.t.extra[dri]; base = (self.t.regions[dri - 1][2] + 15) & ~15
+        ex = self.t.extra[dri]; base = self.t.regions[dri - 1][2]
         ex[off - base:off - base + len(data)] = data
         return self.feitos[(ri, at)]
 
@@ -186,7 +187,7 @@ class Clonador:
             if ty == 80:
                 st = self.stride(el) if el else None
                 if not st:
-                    return self.m.bin(bytes(b))
+                    raise ValueError(f'lista fixa de elementos do tipo {el and el[2]}: tamanho desconhecido')
                 for i in range(extra):
                     a = at + i * st
                     b[i * st:(i + 1) * st] = self.element(el, mems, a, bytes(s.d[a:a + st]))
@@ -204,10 +205,10 @@ class Clonador:
             if ty == 113:
                 el = (0x100, 0, 5, 0, 0, kind)
             if el is None:
-                return bytes(b)
+                raise ValueError(f'lista {ty} sem elemento no schema')
             nr = self.array(el, mems, base, n, kind)
             if nr is None:
-                return bytes(b)
+                raise ValueError(f'lista de elementos do tipo {el[2]}: tamanho desconhecido')
             struct.pack_into('<Q', b, ro, (r & 0xFF00000000000000) | nr)
             return bytes(b)
         if nome == 0x5BDC13E3 and self.pintura is not None and len(b) >= 4:   # colour da receita
@@ -246,7 +247,7 @@ def clonar(dst_bytes, fontes, pintura=None):
         n, _, r = struct.unpack_from('<IIQ', t.d, off)
     ri, kind, base = t.deref(r)
     arr = bytes(t.d[base:base + 8 * n]) + b''.join(struct.pack('<Q', x) for x in novos)
-    nr = t.alloc(ri, arr, 16)
+    nr = t.alloc(ri, arr)
     n2 = n + len(novos)
     if lista[2] == 82:
         struct.pack_into('<QHH', t.d, off, (r & 0xFF00000000000000) | nr, n2, n2)
