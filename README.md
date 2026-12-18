@@ -11,7 +11,7 @@ Exemplo: `buzz_sherman=rhino` cria o `buzz_sherman`, um tanque com cópia própr
 | arquétipos (rodas, caixa, ossos) | `vehicles_<categoria>.zmt` (PSIN) |
 | lista de veículos carregados | `vehicle_metadata.rpf/vehiclecontent.zmt` (PSIN) |
 | pasta de metadados | `vehicle_metadata.rpf/<novo>/{vehicleinfo,handlinginfo,hullinfo,vehicleinfostr,lights}.zmt` |
-| metadados juntos | `vehicle_metadata.rpf/lights_and_vehicleinfo.zmt` (XML do vicerpf) |
+| metadados juntos | `vehicle_metadata.rpf/lights_and_vehicleinfo.zmt` (cópia profunda dos objetos, `pso_clonar.py`) |
 | assentos e entradas | `transport_metadata.rpf/.../transportinfo.zmt` (PSIN) |
 | handling | `data.rpf/data/vehiclehandling.zmt` (PSIN) |
 | tintas e luzes de longe | `common.rpf/data/vehicles/compressedrecipetints.meta`, `distantlights.meta` |

@@ -390,26 +390,17 @@ def main():
         if novo:
             grava(f, novo); print(f'  {f}: {k} itens')
     # (limites de interacao, F_BOUNDS: tabela de hash de dois blocos, ainda nao clonada)
-    # 5. metadados juntos (XML): os objetos do vehicleinfo e do lights de cada base, renomeados, no fim da lista
-    texto = xml(F_MERGED)
-    a = texto.index('  <_0xB411FA7E n="')
-    n0 = int(re.match(r'  <_0xB411FA7E n="(\d+)"', texto[a:]).group(1))
-    fim = texto.index('\n  </_0xB411FA7E>', a)
-    extra, k = [], 0
+    # 5. metadados juntos: os objetos do vehicleinfo e do lights de cada base, copiados por inteiro (pso_clonar)
+    import pso_clonar
+    fontes = []
     for m in mapas:
         for f in ('vehicleinfo', 'lights'):
-            t = xml(f'{META}/{m.base}/{f}.zmt')
-            a2 = t.index('  <_0xB411FA7E n="'); z2 = t.index('\n  </_0xB411FA7E>', a2)
-            corpo = t[t.index('\n', a2) + 1:z2]
-            itens = re.findall(r'(    <Item type=.*?\n    </Item>)', corpo, re.S)
-            k += len(itens)
-            c = m.xml('\n'.join(itens))
-            if pintura is not None:
-                c = re.sub(r'<_0x5BDC13E3>\d+</_0x5BDC13E3>', f'<_0x5BDC13E3>{pintura}</_0x5BDC13E3>', c)
-            extra.append(c)
-    cab_velho = f'  <_0xB411FA7E n="{n0}"'
-    texto = texto[:a] + f'  <_0xB411FA7E n="{n0 + k}"' + texto[a + len(cab_velho):fim] + '\n' + '\n'.join(extra) + texto[fim:]
-    grava(F_MERGED + '.xml', texto); print(f'  {F_MERGED}: {k} objetos')
+            try:
+                fontes.append((raw(f'{META}/{m.base}/{f}.zmt'), m))
+            except RuntimeError:
+                pass
+    merged, k = pso_clonar.clonar(raw(F_MERGED), fontes, pintura)
+    grava(F_MERGED, merged); print(f'  {F_MERGED}: {k} objetos')
     if pintura is not None:
         for m in mapas:
             b = bytearray(open(os.path.join(mod, f'{META}/{m.novo}/vehicleinfo.zmt'.replace('/', os.sep)), 'rb').read())
